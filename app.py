@@ -30,19 +30,45 @@ def run_command(command, timeout=120, input_bytes=None):
     except OSError as exc:
         return 1, "", f"コマンドを実行できません: {exc}"
 
+def ensure_docker_network():
+
+    network_name = "ai-sandbox-network"
+
+    # ネットワークが存在するか確認
+    code, out, err = run_command(
+        ["docker", "network", "inspect", network_name]
+    )
+
+    if code == 0:
+        return True, "Dockerネットワークは作成済みです。"
+
+    # ネットワークが存在しなければ作成
+    code, out, err = run_command(
+        ["docker", "network", "create", network_name]
+    )
+
+    if code == 0:
+        return True, "Dockerネットワークを作成しました。"
+
+    return False, f"Dockerネットワークの作成に失敗しました: {err}"
 
 def compose(environment, args):
     file = COMPOSE_FILES[environment]
     if not file.is_file():
         return 1, "", f"設定ファイルがありません: {file}"
+    # PostgreSQL / FastAPIの構築時にネットワークを準備
+    if environment in ("PostgreSQL", "FastAPI") and "up" in args:
+        success, message = ensure_docker_network()
+        if not success:
+            return 1, "", message
     return run_command([
-    "docker",
-    "compose",
-    "--env-file",
-    str(BASE_DIR / ".env"),
-    "-f",
-    str(file),
-    *args
+        "docker",
+        "compose",
+        "--env-file",
+        str(BASE_DIR / ".env"),
+        "-f",
+        str(file),
+        *args
     ])
 
 def awslocal(args):

@@ -144,3 +144,31 @@ This project is a proof of concept.
 ## License
 
 License information will be added before public release.
+
+## Docker Network Setup
+
+The application automatically checks and creates the Docker network
+`ai-sandbox-network` when starting PostgreSQL or FastAPI.
+
+Manual network creation is normally not required.
+
+If automatic network creation fails, run:
+
+```bash
+docker network create ai-sandbox-network
+```
+
+## Environment Configuration
+
+The application reads environment variables from the `.env` file
+located in the repository root.
+
+Before starting PostgreSQL or FastAPI, create `.env`:
+
+```bash
+cp .env.example .env
+```
+
+Edit the password in `.env` and use a strong, unique value.
+
+Do not commit `.env` to GitHub.
