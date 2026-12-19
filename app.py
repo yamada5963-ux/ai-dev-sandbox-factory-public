@@ -7,6 +7,10 @@ import streamlit as st
 import streamlit.components.v1 as components
 import os
 import hmac
+import time
+import sqlite3
+import fcntl
+from contextlib import contextmanager
 
 st.set_page_config(page_title="AI Dev Sandbox Factory Public", page_icon="🚀", layout="wide")
 
@@ -27,6 +31,50 @@ def load_demo_password():
 
     return None
 
+# 同じCodespaces内の全セッションで共有する簡易試行制限。
+# IP別ではないため、第三者が全利用者をロックできる点に注意。
+SECURITY_DB = Path("/tmp/ai-sandbox-demo-login.sqlite3")
+MAX_FAILURES = 5
+LOCK_SECONDS = 15 * 60
+
+
+def login_attempt(password, expected):
+    now = time.time()
+    with sqlite3.connect(str(SECURITY_DB), timeout=10) as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS auth (id INTEGER PRIMARY KEY CHECK(id=1), failures INTEGER NOT NULL, locked_until REAL NOT NULL)")
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("INSERT OR IGNORE INTO auth VALUES (1, 0, 0)")
+        failures, locked_until = conn.execute("SELECT failures, locked_until FROM auth WHERE id=1").fetchone()
+        if locked_until > now:
+            return False, f"ログインを一時停止中です。あと{int((locked_until-now+59)//60)}分後にお試しください。"
+        if locked_until and locked_until <= now:
+            failures = 0
+        if hmac.compare_digest(password, expected):
+            conn.execute("UPDATE auth SET failures=0, locked_until=0 WHERE id=1")
+            return True, "ログイン成功"
+        failures += 1
+        new_lock = now + LOCK_SECONDS if failures >= MAX_FAILURES else 0
+        conn.execute("UPDATE auth SET failures=?, locked_until=? WHERE id=1", (failures, new_lock))
+        if new_lock:
+            return False, "5回失敗したため15分間ログインを停止します。"
+        return False, f"パスワードが正しくありません。残り{MAX_FAILURES-failures}回。"
+
+
+# Docker操作は全Streamlitセッションで同時に1件だけ実行する。
+@contextmanager
+def docker_operation():
+    with open("/tmp/ai-sandbox-docker-operation.lock", "a+") as lock_file:
+        try:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
 demo_password = load_demo_password()
 
 # パスワードが未設定ならアプリを停止
@@ -43,7 +91,7 @@ if not st.session_state["demo_authenticated"]:
 
     st.title("🔐 AI Dev Sandbox Factory Public")
 
-    st.info("このデモを利用するにはパスワードが必要です。")
+    st.info("このデモを利用するにはパスワードが必要です。※5回失敗するとロックします")
 
     with st.form("demo_login_form"):
 
@@ -55,18 +103,12 @@ if not st.session_state["demo_authenticated"]:
         login_button = st.form_submit_button("ログイン")
 
     if login_button:
-
-        if hmac.compare_digest(
-            entered_password,
-            demo_password
-        ):
-
+        success, message = login_attempt(entered_password, demo_password)
+        if success:
             st.session_state["demo_authenticated"] = True
             st.rerun()
-
         else:
-
-            st.error("パスワードが正しくありません。")
+            st.error(message)
 
     # 認証前は以降の処理を実行しない
     st.stop()
@@ -254,14 +296,18 @@ else:
 st.subheader("⑤ 構築を承認して実行")
 approved = st.checkbox("構築対象を確認し、Dockerコンテナの起動を承認します")
 if st.button("🚀 承認してSandboxを構築", type="primary", disabled=not (approved and valid)):
-    with st.spinner("Docker環境を構築しています..."):
-        if environment == "FastAPI":
-            code, out, err = compose("PostgreSQL", ["up", "-d", "--wait", "--wait-timeout", "60"])
-            if code != 0:
-                st.error("PostgreSQLの起動またはヘルスチェックに失敗しました。")
-                st.code(err or out)
-                st.stop()
-        code, out, err = compose(environment, ["up", "-d"])
+    with docker_operation() as acquired:
+        if not acquired:
+            st.warning("他の利用者がDocker操作中です。しばらくして再試行してください。")
+            st.stop()
+        with st.spinner("Docker環境を構築しています..."):
+            if environment == "FastAPI":
+                code, out, err = compose("PostgreSQL", ["up", "-d", "--wait", "--wait-timeout", "60"])
+                if code != 0:
+                    st.error("PostgreSQLの起動またはヘルスチェックに失敗しました。")
+                    st.code(err or out)
+                    st.stop()
+            code, out, err = compose(environment, ["up", "-d"])
     if code == 0:
         st.success(f"{environment}の起動コマンドが成功しました。状態を確認してください。")
         st.code(out or err or "起動処理が完了しました。")
@@ -280,7 +326,11 @@ with left:
             st.error(err or "状態取得に失敗しました。")
 with right:
     if st.button("⏹ Sandboxを停止"):
-        code, out, err = compose(environment, ["stop"])
+        with docker_operation() as acquired:
+            if not acquired:
+                st.warning("他の利用者がDocker操作中です。")
+                st.stop()
+            code, out, err = compose(environment, ["stop"])
         if code == 0:
             st.success(f"{environment}を停止しました。")
         else:
@@ -315,21 +365,27 @@ if environment == "LocalStack":
             st.error(err or "ファイル一覧を取得できませんでした。")
     uploaded = st.file_uploader("アップロードするファイルを選択", max_upload_size=10)
     if st.button("⬆ S3へアップロード", disabled=(uploaded is None or not valid_bucket)):
-        filename = Path(uploaded.name).name
-        if not filename or filename in (".", "..") or any(x in filename for x in ("/", "\\", "\n", "\r")):
-            st.error("ファイル名が不正です。")
+        if uploaded.size > 10 * 1024 * 1024:
+            st.error("10MBを超えるファイルはアップロードできません。")
         else:
-            with tempfile.NamedTemporaryFile() as temp:
-                temp.write(uploaded.getvalue())
-                temp.flush()
-                code, out, err = run_command(["docker", "cp", temp.name, f"{LOCALSTACK_CONTAINER}:/tmp/sandbox-upload"], timeout=60)
-                if code == 0:
-                    code, out, err = awslocal(["s3", "cp", "/tmp/sandbox-upload", f"s3://{bucket}/{filename}"])
+            filename = Path(uploaded.name).name
+            if not filename or filename in (".", "..") or any(x in filename for x in ("/", "\\", "\n", "\r")):
+                st.error("ファイル名が不正です。")
+            else:
+                with docker_operation() as acquired:
+                    if not acquired:
+                        st.warning("他の利用者がDocker操作中です。")
+                        st.stop()
+                    with tempfile.NamedTemporaryFile() as temp:
+                        temp.write(uploaded.getvalue())
+                        temp.flush()
+                        code, out, err = run_command(["docker", "cp", temp.name, f"{LOCALSTACK_CONTAINER}:/tmp/sandbox-upload"], timeout=60)
+                        if code == 0:
+                            code, out, err = awslocal(["s3", "cp", "/tmp/sandbox-upload", f"s3://{bucket}/{filename}"])
                 if code == 0:
                     st.success(f"{filename} をアップロードしました。")
                 else:
                     st.error(err or "アップロードに失敗しました。")
-
 # ==========================================
 # S3 HTMLプレビュー
 # ==========================================
@@ -380,4 +436,4 @@ if environment == "LocalStack":
             st.code(err)
 
 st.divider()
-st.caption("PoC専用：公開環境での利用前に認証、アクセス制御、シークレット管理、リソース制限を実装してください。")
+st.caption("期間限定デモ用：共通パスワードと簡易操作制限を実装。公開URLの取り扱いに注意してください。")
