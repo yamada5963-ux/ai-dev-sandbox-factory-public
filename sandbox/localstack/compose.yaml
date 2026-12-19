@@ -1,5 +1,7 @@
 services:
   localstack:
+    cpus: 1.0
+    mem_limit: 2g
     image: localstack/localstack:4.14.0
     container_name: ai-sandbox-localstack
     environment:
