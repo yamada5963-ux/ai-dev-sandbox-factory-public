@@ -5,8 +5,78 @@ import tempfile
 from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
+import os
+import hmac
 
 st.set_page_config(page_title="AI Dev Sandbox Factory Public", page_icon="🚀", layout="wide")
+
+# ==========================================
+# デモ用パスワード認証
+# ==========================================
+def load_demo_password():
+    env_path = Path(__file__).resolve().parent / ".env"
+
+    if not env_path.is_file():
+        return None
+
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+
+        if line.startswith("DEMO_PASSWORD="):
+            return line.split("=", 1)[1].strip().strip('"').strip("'")
+
+    return None
+
+demo_password = load_demo_password()
+
+# パスワードが未設定ならアプリを停止
+if not demo_password:
+    st.error("デモ用パスワードが設定されていません。")
+    st.stop()
+
+# 認証状態の初期化
+if "demo_authenticated" not in st.session_state:
+    st.session_state["demo_authenticated"] = False
+
+# 未認証の場合
+if not st.session_state["demo_authenticated"]:
+
+    st.title("🔐 AI Dev Sandbox Factory Public")
+
+    st.info("このデモを利用するにはパスワードが必要です。")
+
+    with st.form("demo_login_form"):
+
+        entered_password = st.text_input(
+            "デモ用パスワード",
+            type="password"
+        )
+
+        login_button = st.form_submit_button("ログイン")
+
+    if login_button:
+
+        if hmac.compare_digest(
+            entered_password,
+            demo_password
+        ):
+
+            st.session_state["demo_authenticated"] = True
+            st.rerun()
+
+        else:
+
+            st.error("パスワードが正しくありません。")
+
+    # 認証前は以降の処理を実行しない
+    st.stop()
+
+# ログアウト
+if st.sidebar.button("🔓 ログアウト"):
+
+    st.session_state["demo_authenticated"] = False
+    st.rerun()
+
 BASE_DIR = Path(__file__).resolve().parent
 COMPOSE_FILES = {
     "PostgreSQL": BASE_DIR / "sandbox/postgresql/compose.yaml",
