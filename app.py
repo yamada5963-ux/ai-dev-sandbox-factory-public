@@ -6,7 +6,7 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
-st.set_page_config(page_title="AI Dev Sandbox Factory", page_icon="🚀", layout="wide")
+st.set_page_config(page_title="AI Dev Sandbox Factory Public", page_icon="🚀", layout="wide")
 BASE_DIR = Path(__file__).resolve().parent
 COMPOSE_FILES = {
     "PostgreSQL": BASE_DIR / "sandbox/postgresql/compose.yaml",
@@ -35,8 +35,15 @@ def compose(environment, args):
     file = COMPOSE_FILES[environment]
     if not file.is_file():
         return 1, "", f"設定ファイルがありません: {file}"
-    return run_command(["docker", "compose", "-f", str(file), *args])
-
+    return run_command([
+    "docker",
+    "compose",
+    "--env-file",
+    str(BASE_DIR / ".env"),
+    "-f",
+    str(file),
+    *args
+    ])
 
 def awslocal(args):
     return run_command(["docker", "exec", LOCALSTACK_CONTAINER, "awslocal", *args], timeout=60)
@@ -83,7 +90,7 @@ for key, default in (("language_select", "Python"), ("environment_select", "Post
     if key not in st.session_state:
         st.session_state[key] = default
 
-st.title("🚀 AI Dev Sandbox Factory")
+st.title("🚀 AI Dev Sandbox Factory Public")
 st.caption("開発要件をAIで整理し、承認済みテンプレートからDocker Sandboxを構築するPoC")
 st.info("Microsoft 365 Copilotの解析結果を手動で貼り付ける方式です。AI APIの直接連携や任意のアプリ生成はまだ行いません。")
 
