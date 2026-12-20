@@ -7,7 +7,7 @@
     }
   },
   "postCreateCommand": "python -m pip install -r requirements.txt",
-  "postStartCommand": "python -m streamlit run app.py --server.address 0.0.0.0 --server.port 8501 > /tmp/streamlit.log 2>&1 &",
+  "postStartCommand": "bash scripts/start-streamlit.sh",
   "forwardPorts": [
     8501
   ],
