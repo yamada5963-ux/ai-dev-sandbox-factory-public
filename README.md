@@ -124,3 +124,49 @@ Codespacesの「ポート」タブで8501番ポートのURLを開きます。
 このリポジトリは、GitHub利用者が自分専用のCodespacesでSandboxを構築するための公開版です。
 
 元の開発用リポジトリとは独立しています。
+
+---
+
+## Streamlitの手動起動方法
+
+Codespacesを起動したあと、次の手順でWeb画面を表示してください。
+
+### 1. ターミナルを開く
+
+Codespacesの上部メニューから「ターミナル」→「新しいターミナル」を選択します。
+
+### 2. アプリのフォルダーへ移動
+
+```bash
+cd /workspaces/ai-dev-sandbox-factory-public
+```
+
+### 3. Streamlitを起動
+
+```bash
+python -m streamlit run app.py --server.address 0.0.0.0 --server.port 8501
+```
+
+正常に起動すると、次のメッセージが表示されます。
+
+```text
+You can now view your Streamlit app in your browser.
+```
+
+### 4. Web画面を開く
+
+1. Codespaces画面下部の「ポート」タブを選択
+2. 8501番ポートの「転送されたアドレス」を選択
+3. Streamlitのログイン画面を表示
+4. `.env` に設定した `DEMO_PASSWORD` でログイン
+
+### 5. アプリを停止
+
+Streamlitを起動したターミナルで、Ctrl + Cを押します。
+
+### 注意事項
+
+- Streamlitを起動したターミナルは閉じないでください。
+- Codespacesを停止するとStreamlitも停止します。
+- Codespacesを再起動した場合は、再度手動で起動してください。
+- 8501番ポートはPrivateのまま利用してください。
