@@ -17,3 +17,4 @@ venv/
 # ローカルデータ
 *.log
 .DS_Store
+app_before_security_update.py

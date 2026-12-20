@@ -1,94 +1,84 @@
-# AI Dev Sandbox Factory
+# AI Dev Sandbox Factory Public
 
-AI Dev Sandbox Factory is a proof-of-concept application that helps developers create Docker-based development sandboxes from AI-generated configuration data.
+AIを活用して、開発要件に応じたDocker Sandboxを構築するデモアプリです。
 
-## Overview
+Microsoft 365 Copilotなどで開発要件をJSON形式に整理し、その結果をStreamlit画面に入力して、Docker環境を構築します。
 
-The application accepts development requirements written in natural language.
+## 主な機能
 
-Microsoft 365 Copilot is used separately to analyze the requirements and generate JSON configuration data.
+- StreamlitによるWeb操作画面
+- パスワード認証
+- Docker Sandboxの構築・停止
+- PostgreSQL環境
+- FastAPI環境
+- LocalStack S3環境
+- Dockerネットワーク自動作成
+- CPU・メモリ制限
+- LocalStack S3へのファイルアップロード
+- HTMLプレビュー
 
-The JSON is manually pasted into the Streamlit application.
+## 利用に必要なもの
 
-The application validates the configuration, selects a supported sandbox, and starts Docker containers after user approval.
+- GitHubアカウント
+- GitHub Codespacesを利用できること
+- Microsoft 365 CopilotなどのAIツール（JSON生成に使用）
 
-## Features
+## 起動方法
 
-- AI-generated JSON configuration import
-- Automatic sandbox selection
-- Configuration validation
-- User approval before Docker execution
-- Docker Compose-based sandbox deployment
-- PostgreSQL development environment
-- FastAPI and PostgreSQL integration
-- LocalStack S3 environment
-- S3 file upload and listing
-- HTML preview from LocalStack S3
+### 1. リポジトリをコピー
 
-## Supported Environments
+GitHubでこのリポジトリを開き、ForkまたはUse this templateで自分のリポジトリにコピーしてください。
 
-| Environment | Description |
-|---|---|
-| PostgreSQL | PostgreSQL database sandbox |
-| FastAPI | Python FastAPI with PostgreSQL |
-| LocalStack | Local AWS S3-compatible environment |
+### 2. Codespacesを作成
 
-## Technologies
+コピーしたリポジトリで、Code → Codespaces → Create codespace on main を選択します。
 
-- Python
-- Streamlit
-- Docker
-- Docker Compose
-- PostgreSQL
-- FastAPI
-- LocalStack
-- Microsoft 365 Copilot (optional, external to this application)
+初回起動時にPythonライブラリとDocker環境が準備されます。
 
-## Requirements
+### 3. 環境変数を設定
 
-- GitHub account
-- GitHub Codespaces or a compatible development environment
-- Docker and Docker Compose
-- Python
-- Microsoft 365 Copilot or another tool capable of producing the required JSON
-
-## Getting Started
-
-### 1. Open the repository
-
-Open this repository on GitHub.
-
-### 2. Create a Codespace
-
-Select:
-
-Code → Codespaces → Create codespace on main
-
-### 3. Install dependencies
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-### 4. Configure environment variables
+Codespacesのターミナルで実行します。
 
 ```bash
 cp .env.example .env
+nano .env
 ```
 
-Edit `.env` and replace the sample password with a strong password.
+以下の値を、自分専用の強力なパスワードに変更してください。
 
-Never commit `.env` to GitHub.
+```text
+POSTGRES_PASSWORD=自分専用のパスワード
+DEMO_PASSWORD=自分専用の別のパスワード
+```
 
-### 5. Start Streamlit
+`.env` はGitHubにコミットしないでください。
+
+### 4. Streamlitを起動
+
+自動起動していない場合は、次を実行します。
 
 ```bash
-streamlit run app.py --server.address 0.0.0.0
+python -m streamlit run app.py --server.address 0.0.0.0 --server.port 8501
 ```
 
-Open the forwarded port 8501.
+Codespacesの「ポート」タブで8501番ポートのURLを開きます。
 
-## Example AI Configuration
+### 5. ログイン
+
+`.env` に設定した `DEMO_PASSWORD` でログインします。
+
+## Sandbox構築方法
+
+1. 開発要件を入力
+2. CopilotなどでJSON形式に解析
+3. JSONをStreamlitに貼り付け
+4. AI解析結果を反映
+5. 構成チェック
+6. 構築を承認
+7. Docker Sandboxを構築
+8. 稼働状態を確認
+
+### JSON入力例：PostgreSQL
 
 ```json
 {
@@ -99,7 +89,7 @@ Open the forwarded port 8501.
 }
 ```
 
-For LocalStack S3:
+### JSON入力例：LocalStack S3
 
 ```json
 {
@@ -110,65 +100,27 @@ For LocalStack S3:
 }
 ```
 
-## How to Use
+## LocalStack S3動作確認
 
-1. Enter development requirements.
-2. Generate JSON using Microsoft 365 Copilot or another AI tool.
-3. Paste the JSON into the Streamlit application.
-4. Apply the AI configuration.
-5. Review the selected sandbox.
-6. Confirm configuration validation.
-7. Approve the deployment.
-8. Start the Docker sandbox.
-9. Verify the running containers.
-10. Test the environment.
+1. LocalStack環境を選択
+2. Sandboxを構築
+3. サンプル `index.html` をダウンロード
+4. LocalStack S3へアップロード
+5. S3のファイル一覧を確認
+6. HTMLプレビューを実行
 
-## Security Notes
+## セキュリティ上の注意
 
-This project is a proof of concept.
+- 本アプリは学習・検証用です。
+- 本番環境では使用しないでください。
+- `.env` をGitHubへ登録しないでください。
+- 個人情報や機密情報を入力しないでください。
+- Docker操作が可能なため、8501番ポートはPrivateで利用してください。
+- Codespacesは一定時間操作がないと停止します。
+- Codespacesの利用にはGitHubの利用枠や料金が適用される場合があります。
 
-- Do not store passwords or API keys in source code.
-- Do not commit `.env`.
-- Do not expose development containers directly to the internet.
-- Use appropriate authentication and access controls.
-- Review Docker resource limits before production use.
+## 公開版について
 
-## Limitations
+このリポジトリは、GitHub利用者が自分専用のCodespacesでSandboxを構築するための公開版です。
 
-- AI API integration is not implemented.
-- JSON configuration is manually imported.
-- Only predefined sandbox templates are supported.
-- Arbitrary application code generation is not supported.
-- The application is intended for development and demonstration purposes.
-
-## License
-
-License information will be added before public release.
-
-## Docker Network Setup
-
-The application automatically checks and creates the Docker network
-`ai-sandbox-network` when starting PostgreSQL or FastAPI.
-
-Manual network creation is normally not required.
-
-If automatic network creation fails, run:
-
-```bash
-docker network create ai-sandbox-network
-```
-
-## Environment Configuration
-
-The application reads environment variables from the `.env` file
-located in the repository root.
-
-Before starting PostgreSQL or FastAPI, create `.env`:
-
-```bash
-cp .env.example .env
-```
-
-Edit the password in `.env` and use a strong, unique value.
-
-Do not commit `.env` to GitHub.
+元の開発用リポジトリとは独立しています。

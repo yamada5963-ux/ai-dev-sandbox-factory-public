@@ -347,6 +347,27 @@ if environment == "FastAPI":
 
 if environment == "LocalStack":
     st.subheader("⑦ LocalStack S3操作")
+
+    # サンプルHTMLのダウンロード
+    st.write("### 🌐 S3動作確認用サンプル")
+    st.write(
+        "サンプルのindex.htmlをダウンロードし、"
+        "S3にアップロードして動作確認できます。"
+    )
+    sample_html = BASE_DIR / "index.html"
+    if sample_html.is_file():
+        st.download_button(
+            label="📥 サンプルHTMLをダウンロード",
+            data=sample_html.read_bytes(),
+            file_name="index.html",
+            mime="text/html",
+            key="download_sample_html"
+        )
+    else:
+        st.warning(
+            "サンプルHTMLが見つかりません。"
+        )
+
     if st.button("📂 バケット一覧を取得"):
         code, out, err = awslocal(["s3", "ls"])
         if code == 0:
